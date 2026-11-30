@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+:root {
+  --bg-obsidian: #060608;
+  --bg-charcoal: #0e0e13;
+  --bg-elevated: #15151c;
+  --border-hairline: #23232d;
+  --text-primary: #f8f8fa;
+  --text-muted: #9898a6;
+  --pink-neon: #ff2e88;
+  --pink-bright: #ff5ca8;
+  --pink-muted: #f3a8c8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-obsidian);
+  color: var(--text-primary);
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-obsidian);
+  color: var(--text-primary);
+  font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: "Syne", "Space Grotesk", "Plus Jakarta Sans", -apple-system, sans-serif;
+}
+
+.font-mono-tech {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Subtle editorial grid backdrop */
+.bg-editorial-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #060608;
+}
+::-webkit-scrollbar-thumb {
+  background: #24242f;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #ff2e88;
+}
+
+::selection {
+  background: rgba(255, 46, 136, 0.35);
+  color: #ffffff;
+}
+
