@@ -60,6 +60,7 @@ npm run dev
 Open `http://localhost:3000`.
 
 ## Deployment Preparation (Embarko / Vercel / Node)
+Deployment Link:https://opportunityai.netlify.app
 
 ```bash
 npm run lint
