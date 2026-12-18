@@ -14,6 +14,11 @@ export function AuthClient({ supabaseConfigured }: AuthClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlError = searchParams.get("error");
+  const rawRedirect = searchParams.get("redirectTo");
+  const postAuthTarget =
+    rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : "/dashboard";
 
   const [mode, setMode] = useState<Mode>("signin");
   const [fullName, setFullName] = useState("");
@@ -78,7 +83,7 @@ export function AuthClient({ supabaseConfigured }: AuthClientProps) {
         return;
       }
 
-      router.push("/dashboard");
+      router.push(postAuthTarget);
       router.refresh();
     } catch {
       setError("Network error. Please check your connection and try again.");
@@ -101,7 +106,7 @@ export function AuthClient({ supabaseConfigured }: AuthClientProps) {
         setError(data.error || "Unable to launch demo session.");
         return;
       }
-      router.push("/dashboard");
+      router.push(postAuthTarget);
       router.refresh();
     } catch {
       setError("Failed to start demo session.");

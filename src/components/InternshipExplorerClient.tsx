@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bookmark,
   Briefcase,
@@ -21,6 +22,7 @@ interface InternshipExplorerClientProps {
   isSignedIn: boolean;
   userSkills: string[];
   targetRole: string;
+  initialListingId?: string;
 }
 
 export function InternshipExplorerClient({
@@ -28,23 +30,47 @@ export function InternshipExplorerClient({
   isSignedIn,
   userSkills,
   targetRole,
+  initialListingId,
 }: InternshipExplorerClientProps) {
+  const router = useRouter();
   const [internships, setInternships] = useState<MatchedInternship[]>(initialInternships);
   const [domain, setDomain] = useState<string>("All");
   const [compensation, setCompensation] = useState<string>("All");
   const [workMode, setWorkMode] = useState<string>("All");
   const [durationFilter, setDurationFilter] = useState<string>("All");
+  const [savedOnly, setSavedOnly] = useState(false);
   const [locationQuery, setLocationQuery] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [modalListing, setModalListing] = useState<MatchedInternship | null>(null);
+  const [bookmarkError, setBookmarkError] = useState<string | null>(null);
+  const [modalListing, setModalListing] = useState<MatchedInternship | null>(
+    () =>
+      (initialListingId
+        ? initialInternships.find((i) => i.id === initialListingId) || null
+        : null)
+  );
+
+  useEffect(() => {
+    if (!modalListing) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setModalListing(null);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [modalListing]);
 
   const durations = useMemo(
     () => Array.from(new Set(initialInternships.map((i) => i.duration))),
     [initialInternships]
   );
 
+  const savedCount = useMemo(
+    () => internships.filter((item) => item.isSaved).length,
+    [internships]
+  );
+
   const filtered = useMemo(() => {
     return internships.filter((item) => {
+      if (savedOnly && !item.isSaved) return false;
       if (domain !== "All" && item.domain !== domain) return false;
       if (compensation !== "All" && item.compensation !== compensation) return false;
       if (workMode !== "All" && item.workMode !== workMode) return false;
@@ -71,18 +97,32 @@ export function InternshipExplorerClient({
 
       return true;
     });
-  }, [internships, domain, compensation, workMode, durationFilter, locationQuery, searchQuery]);
+  }, [internships, savedOnly, domain, compensation, workMode, durationFilter, locationQuery, searchQuery]);
 
   async function toggleBookmark(id: string) {
-    if (!isSignedIn) return;
+    if (!isSignedIn) {
+      router.push("/auth?redirectTo=/explore");
+      return;
+    }
+    setBookmarkError(null);
+    const previous = internships;
     setInternships((prev) =>
       prev.map((item) => (item.id === id ? { ...item, isSaved: !item.isSaved } : item))
     );
-    await fetch("/api/internships", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ internshipId: id }),
-    });
+    try {
+      const res = await fetch("/api/internships", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ internshipId: id }),
+      });
+      if (!res.ok) {
+        setInternships(previous);
+        setBookmarkError("Could not update bookmark. Please try again.");
+      }
+    } catch {
+      setInternships(previous);
+      setBookmarkError("Network error while saving internship bookmark.");
+    }
   }
 
   return (
@@ -115,7 +155,7 @@ export function InternshipExplorerClient({
       </div>
 
       {/* Domain Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {["All", ...INTERNSHIP_DOMAINS].map((d) => (
           <button
             key={d}
@@ -130,7 +170,27 @@ export function InternshipExplorerClient({
             {d}
           </button>
         ))}
+        {isSignedIn && (
+          <button
+            type="button"
+            onClick={() => setSavedOnly((v) => !v)}
+            className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+              savedOnly
+                ? "bg-[#FF2E88] text-white"
+                : "border border-[#2C2029] bg-[#140E13] text-[#F3A8C8] hover:border-[#FF2E88]"
+            }`}
+          >
+            <Bookmark className="h-3.5 w-3.5" />
+            Saved Only ({savedCount})
+          </button>
+        )}
       </div>
+
+      {bookmarkError && (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
+          {bookmarkError}
+        </div>
+      )}
 
       {/* Search & Multi-Filters */}
       <div className="grid gap-3 rounded-3xl border border-[#20202A] bg-[#0B0B0F] p-5 sm:grid-cols-2 lg:grid-cols-5">
@@ -199,6 +259,7 @@ export function InternshipExplorerClient({
           compensation !== "All" ||
           workMode !== "All" ||
           durationFilter !== "All" ||
+          savedOnly ||
           locationQuery ||
           searchQuery) && (
           <button
@@ -208,6 +269,7 @@ export function InternshipExplorerClient({
               setCompensation("All");
               setWorkMode("All");
               setDurationFilter("All");
+              setSavedOnly(false);
               setLocationQuery("");
               setSearchQuery("");
             }}
@@ -247,20 +309,19 @@ export function InternshipExplorerClient({
                     <div className="rounded-full bg-[#FF2E88]/15 px-3 py-1 font-display text-sm font-extrabold text-[#FF2E88]">
                       {item.matchPercentage}% Match
                     </div>
-                    {isSignedIn && (
-                      <button
-                        type="button"
-                        onClick={() => toggleBookmark(item.id)}
-                        className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
-                          item.isSaved
-                            ? "border-[#FF2E88] bg-[#FF2E88] text-white"
-                            : "border-[#262632] text-[#9898A6] hover:border-[#FF2E88] hover:text-white"
-                        }`}
-                        aria-label="Save internship"
-                      >
-                        <Bookmark className="h-3.5 w-3.5" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => toggleBookmark(item.id)}
+                      className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
+                        item.isSaved
+                          ? "border-[#FF2E88] bg-[#FF2E88] text-white"
+                          : "border-[#262632] text-[#9898A6] hover:border-[#FF2E88] hover:text-white"
+                      }`}
+                      title={isSignedIn ? (item.isSaved ? "Remove bookmark" : "Save internship") : "Sign in to bookmark"}
+                      aria-label={isSignedIn ? (item.isSaved ? "Remove bookmark" : "Save internship") : "Sign in to bookmark"}
+                    >
+                      <Bookmark className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
 
@@ -346,8 +407,14 @@ export function InternshipExplorerClient({
 
       {/* Sample Listing Transparency Modal */}
       {modalListing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-3xl border border-[#2C2C38] bg-[#0B0B0F] p-6 sm:p-7">
+        <div
+          onClick={() => setModalListing(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-3xl border border-[#2C2C38] bg-[#0B0B0F] p-6 sm:p-7"
+          >
             <div className="flex items-start justify-between gap-4">
               <div>
                 <span className="rounded-full border border-[#2E2029] bg-[#150E14] px-3 py-1 text-[10px] font-mono-tech uppercase tracking-wider text-[#FF5CA8]">
@@ -386,7 +453,15 @@ export function InternshipExplorerClient({
 
             <div className="mt-6 flex flex-wrap justify-end gap-3">
               <Link
-                href="/tools/roadmap"
+                href={`/tools/roadmap?role=${encodeURIComponent(
+                  modalListing.domain === "Data Analytics"
+                    ? "Data Analyst"
+                    : modalListing.domain === "Data Science"
+                      ? "Data Scientist"
+                      : modalListing.domain === "AI / GenAI"
+                        ? "GenAI Engineer"
+                        : targetRole
+                )}`}
                 className="rounded-full border border-[#2A2A36] px-5 py-2.5 text-xs font-semibold text-white hover:border-[#FF2E88]"
               >
                 Build Roadmap for Missing Skills

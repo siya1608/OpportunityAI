@@ -11,7 +11,12 @@ import { matchInternshipsForProfile } from "@/lib/internships";
 
 export const dynamic = "force-dynamic";
 
-export default async function ExplorePage() {
+export default async function ExplorePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ listing?: string }>;
+}) {
+  const { listing } = await searchParams;
   const profile = await getAuthenticatedProfile();
 
   let resumeSkills: string[] = [];
@@ -60,6 +65,7 @@ export default async function ExplorePage() {
           isSignedIn={Boolean(profile)}
           userSkills={combinedSkills}
           targetRole={effectiveProfile.targetRole}
+          initialListingId={listing}
         />
       </main>
       <Footer />

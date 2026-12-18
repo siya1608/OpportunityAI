@@ -63,6 +63,7 @@ export function AssistantClient({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (!textOverride) setInput(content);
         setError(data.error || "Could not reach AI Career Mentor.");
         return;
       }
@@ -76,6 +77,7 @@ export function AssistantClient({
       });
       setActiveId(updated.id);
     } catch {
+      if (!textOverride) setInput(content);
       setError("Network error while sending message.");
     } finally {
       setSending(false);
@@ -83,13 +85,26 @@ export function AssistantClient({
   }
 
   async function handleDeleteSession(id: string) {
+    const previousSessions = sessions;
+    const previousActiveId = activeId;
     setSessions((prev) => prev.filter((s) => s.id !== id));
     if (activeId === id) {
       setActiveId(null);
     }
-    await fetch(`/api/chat?sessionId=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
+    try {
+      const res = await fetch(`/api/chat?sessionId=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setSessions(previousSessions);
+        setActiveId(previousActiveId);
+        setError("Could not delete conversation.");
+      }
+    } catch {
+      setSessions(previousSessions);
+      setActiveId(previousActiveId);
+      setError("Network error while deleting conversation.");
+    }
   }
 
   return (

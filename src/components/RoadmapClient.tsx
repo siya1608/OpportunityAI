@@ -9,6 +9,7 @@ import {
   Loader2,
   Map,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import { TARGET_ROLES } from "@/lib/career-roles";
 import type { CareerRoadmap } from "@/types";
@@ -57,7 +58,10 @@ export function RoadmapClient({
 
   async function handleToggleTask(taskId: string) {
     if (!active) return;
-    // Optimistic update
+    setError(null);
+    const previousActive = active;
+    const previousRoadmaps = roadmaps;
+
     const alreadyDone = active.completedTasks.includes(taskId);
     const optimisticCompleted = alreadyDone
       ? active.completedTasks.filter((id) => id !== taskId)
@@ -66,17 +70,48 @@ export function RoadmapClient({
     setActive(optimistic);
     setRoadmaps((prev) => prev.map((r) => (r.id === active.id ? optimistic : r)));
 
-    const res = await fetch("/api/roadmap", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ roadmapId: active.id, taskId }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch("/api/roadmap", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roadmapId: active.id, taskId }),
+      });
+      if (!res.ok) {
+        setActive(previousActive);
+        setRoadmaps(previousRoadmaps);
+        setError("Could not update task progress.");
+        return;
+      }
       const data = await res.json();
       if (data.roadmap) {
         setActive(data.roadmap);
         setRoadmaps((prev) => prev.map((r) => (r.id === active.id ? data.roadmap : r)));
       }
+    } catch {
+      setActive(previousActive);
+      setRoadmaps(previousRoadmaps);
+      setError("Network error while saving task progress.");
+    }
+  }
+
+  async function handleDeleteRoadmap(id: string) {
+    const previous = roadmaps;
+    const nextList = roadmaps.filter((r) => r.id !== id);
+    setRoadmaps(nextList);
+    if (active?.id === id) {
+      setActive(nextList[0] || null);
+    }
+    try {
+      const res = await fetch(`/api/roadmap?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setRoadmaps(previous);
+        setError("Could not delete roadmap.");
+      }
+    } catch {
+      setRoadmaps(previous);
+      setError("Network error while deleting roadmap.");
     }
   }
 
@@ -174,26 +209,39 @@ export function RoadmapClient({
               <p className="text-xs text-[#7D7D8C]">Generate your first roadmap above.</p>
             ) : (
               roadmaps.map((rm) => (
-                <button
+                <div
                   key={rm.id}
-                  type="button"
-                  onClick={() => setActive(rm)}
-                  className={`flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-left transition-colors ${
+                  className={`flex items-center gap-2 rounded-2xl border px-4 py-3 transition-colors ${
                     active?.id === rm.id
                       ? "border-[#FF2E88] bg-[#160F15]"
                       : "border-[#1F1F28] bg-[#060608] hover:border-[#323242]"
                   }`}
                 >
-                  <div>
-                    <div className="text-xs font-semibold text-white">{rm.targetRole}</div>
-                    <div className="mt-0.5 text-[11px] text-[#9898A6]">
-                      {rm.durationDays} Days · {rm.weeks.length} Weeks
+                  <button
+                    type="button"
+                    onClick={() => setActive(rm)}
+                    className="flex min-w-0 flex-1 items-center justify-between text-left"
+                  >
+                    <div>
+                      <div className="text-xs font-semibold text-white">{rm.targetRole}</div>
+                      <div className="mt-0.5 text-[11px] text-[#9898A6]">
+                        {rm.durationDays} Days · {rm.weeks.length} Weeks
+                      </div>
                     </div>
-                  </div>
-                  <span className="font-mono-tech text-xs text-[#FF5CA8]">
-                    {rm.completedTasks.length} done
-                  </span>
-                </button>
+                    <span className="font-mono-tech text-xs text-[#FF5CA8]">
+                      {rm.completedTasks.length} done
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteRoadmap(rm.id)}
+                    className="shrink-0 text-[#6F6F7D] transition-colors hover:text-red-400"
+                    aria-label={`Delete ${rm.targetRole} roadmap`}
+                    title="Delete roadmap"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               ))
             )}
           </div>

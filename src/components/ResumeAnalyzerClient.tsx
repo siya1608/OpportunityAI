@@ -1,14 +1,18 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   FileText,
   History,
   Loader2,
   Sparkles,
+  Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { TARGET_ROLES } from "@/lib/career-roles";
 import type { ResumeAnalysis } from "@/types";
@@ -16,18 +20,24 @@ import type { ResumeAnalysis } from "@/types";
 interface ResumeAnalyzerClientProps {
   initialAnalyses: ResumeAnalysis[];
   defaultTargetRole: string;
+  currentProfileSkills: string[];
 }
 
 export function ResumeAnalyzerClient({
   initialAnalyses,
   defaultTargetRole,
+  currentProfileSkills,
 }: ResumeAnalyzerClientProps) {
+  const router = useRouter();
   const [analyses, setAnalyses] = useState<ResumeAnalysis[]>(initialAnalyses);
   const [selected, setSelected] = useState<ResumeAnalysis | null>(initialAnalyses[0] || null);
   const [targetRole, setTargetRole] = useState(defaultTargetRole || "GenAI Engineer");
   const [file, setFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [syncingSkills, setSyncingSkills] = useState(false);
+  const [skillsSynced, setSkillsSynced] = useState(false);
+  const [profileSkills, setProfileSkills] = useState<string[]>(currentProfileSkills);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -71,11 +81,65 @@ export function ResumeAnalyzerClient({
       const next = data.analysis as ResumeAnalysis;
       setAnalyses((prev) => [next, ...prev]);
       setSelected(next);
+      setSkillsSynced(false);
       setFile(null);
+      if (inputRef.current) inputRef.current.value = "";
     } catch {
       setError("Network error while analyzing resume.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  function clearSelectedFile(e: React.MouseEvent) {
+    e.stopPropagation();
+    setFile(null);
+    if (inputRef.current) inputRef.current.value = "";
+  }
+
+  async function handleDeleteAnalysis(id: string) {
+    const previous = analyses;
+    const nextList = analyses.filter((a) => a.id !== id);
+    setAnalyses(nextList);
+    if (selected?.id === id) {
+      setSelected(nextList[0] || null);
+    }
+    try {
+      const res = await fetch(`/api/resume/analyze?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setAnalyses(previous);
+        setError("Could not delete resume analysis.");
+      }
+    } catch {
+      setAnalyses(previous);
+      setError("Network error while deleting analysis.");
+    }
+  }
+
+  async function handleSyncSkillsToProfile() {
+    if (!selected || selected.technicalSkills.length === 0 || syncingSkills) return;
+    setSyncingSkills(true);
+    setError(null);
+    try {
+      const merged = Array.from(new Set([...profileSkills, ...selected.technicalSkills]));
+      const res = await fetch("/api/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ skills: merged }),
+      });
+      if (!res.ok) {
+        setError("Failed to sync skills to profile.");
+        return;
+      }
+      setProfileSkills(merged);
+      setSkillsSynced(true);
+      router.refresh();
+    } catch {
+      setError("Network error while syncing skills.");
+    } finally {
+      setSyncingSkills(false);
     }
   }
 
@@ -141,11 +205,19 @@ export function ResumeAnalyzerClient({
               <Upload className="h-5 w-5" />
             </div>
             {file ? (
-              <div className="mt-3">
+              <div className="mt-3 flex flex-col items-center">
                 <div className="text-xs font-semibold text-white">{file.name}</div>
                 <div className="mt-0.5 text-[11px] text-[#9898A6]">
                   {(file.size / 1024).toFixed(1)} KB · Ready to scan
                 </div>
+                <button
+                  type="button"
+                  onClick={clearSelectedFile}
+                  className="mt-2 inline-flex items-center gap-1 rounded-full border border-[#2A2A36] bg-[#121218] px-2.5 py-1 text-[10px] text-[#D2D2DC] hover:border-[#FF2E88] hover:text-white"
+                >
+                  <X className="h-3 w-3" />
+                  Clear file
+                </button>
               </div>
             ) : (
               <div className="mt-3">
@@ -194,29 +266,45 @@ export function ResumeAnalyzerClient({
               <p className="text-xs text-[#7D7D8C]">No saved reports yet.</p>
             ) : (
               analyses.map((item) => (
-                <button
+                <div
                   key={item.id}
-                  type="button"
-                  onClick={() => setSelected(item)}
-                  className={`flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-left transition-colors ${
+                  className={`flex items-center gap-2 rounded-2xl border px-4 py-3 transition-colors ${
                     selected?.id === item.id
                       ? "border-[#FF2E88] bg-[#160F15]"
                       : "border-[#1F1F28] bg-[#060608] hover:border-[#323242]"
                   }`}
                 >
-                  <div className="min-w-0 pr-3">
-                    <div className="truncate text-xs font-semibold text-white">
-                      {item.fileName}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelected(item);
+                      setSkillsSynced(false);
+                    }}
+                    className="flex min-w-0 flex-1 items-center justify-between text-left"
+                  >
+                    <div className="min-w-0 pr-3">
+                      <div className="truncate text-xs font-semibold text-white">
+                        {item.fileName}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[#9898A6]">
+                        {new Date(item.createdAt).toLocaleDateString()}
+                        {item.isDemo ? " · Demo" : " · Gemini"}
+                      </div>
                     </div>
-                    <div className="mt-0.5 text-[11px] text-[#9898A6]">
-                      {new Date(item.createdAt).toLocaleDateString()}
-                      {item.isDemo ? " · Demo" : " · Gemini"}
-                    </div>
-                  </div>
-                  <span className="font-display text-base font-extrabold text-[#FF2E88]">
-                    {item.atsScore}
-                  </span>
-                </button>
+                    <span className="font-display text-base font-extrabold text-[#FF2E88]">
+                      {item.atsScore}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteAnalysis(item.id)}
+                    className="shrink-0 text-[#6F6F7D] transition-colors hover:text-red-400"
+                    aria-label={`Delete ${item.fileName}`}
+                    title="Delete report"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               ))
             )}
           </div>
@@ -292,8 +380,25 @@ export function ResumeAnalyzerClient({
             {/* Detected Skills & Missing Keywords */}
             <div className="grid gap-6 md:grid-cols-2">
               <div className="rounded-3xl border border-[#20202A] bg-[#0B0B0F] p-6">
-                <div className="text-xs font-mono-tech uppercase tracking-wider text-[#9898A6]">
-                  Detected Technical Skills
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-mono-tech uppercase tracking-wider text-[#9898A6]">
+                    Detected Technical Skills
+                  </div>
+                  {selected.technicalSkills.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={syncingSkills || skillsSynced}
+                      onClick={handleSyncSkillsToProfile}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#2C2029] bg-[#140E13] px-3 py-1 text-[11px] font-semibold text-[#FF5CA8] transition-colors hover:border-[#FF2E88] hover:text-white disabled:opacity-70"
+                    >
+                      {syncingSkills ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : skillsSynced ? (
+                        <Check className="h-3 w-3 text-emerald-400" />
+                      ) : null}
+                      {skillsSynced ? "Synced to Profile" : "Sync to Profile"}
+                    </button>
+                  )}
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {selected.technicalSkills.map((skill) => (

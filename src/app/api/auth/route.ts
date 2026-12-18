@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isSupabaseConfigured } from "@/lib/env";
+import { getSiteUrl, isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   clearDemoSessionCookie,
@@ -63,6 +63,7 @@ export async function POST(request: Request) {
           password,
           options: {
             data: { full_name: body.fullName || email.split("@")[0] },
+            emailRedirectTo: `${getSiteUrl()}/auth/callback`,
           },
         });
         if (error) {

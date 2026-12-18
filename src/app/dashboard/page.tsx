@@ -117,6 +117,7 @@ export default async function DashboardPage() {
             <p className="mt-1.5 text-sm text-[#9898A6]">
               Target Track: <span className="text-white font-medium">{profile.targetRole}</span>
               {profile.college ? ` · ${profile.college}` : ""}
+              {profile.email ? ` · ${profile.email}` : ""}
             </p>
           </div>
 
@@ -302,7 +303,7 @@ export default async function DashboardPage() {
                     {item.workMode} · {item.compensation}
                   </span>
                   <Link
-                    href="/explore"
+                    href={`/explore?listing=${encodeURIComponent(item.id)}`}
                     className="font-semibold text-white hover:text-[#FF5CA8]"
                   >
                     Inspect →

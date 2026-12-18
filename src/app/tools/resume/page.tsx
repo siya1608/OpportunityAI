@@ -43,6 +43,7 @@ export default async function ResumeAnalyzerPage() {
         <ResumeAnalyzerClient
           initialAnalyses={analyses}
           defaultTargetRole={profile.targetRole}
+          currentProfileSkills={profile.skills || []}
         />
       </main>
       <Footer />

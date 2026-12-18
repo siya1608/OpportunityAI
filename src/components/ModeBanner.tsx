@@ -88,7 +88,7 @@ export function ModeBanner() {
               Run <code className="text-white">supabase/schema.sql</code> in Supabase SQL Editor and set:
             </p>
             <pre className="mt-2 overflow-x-auto rounded-lg bg-[#060608] p-2.5 font-mono-tech text-[11px] text-[#F3A8C8]">
-              {`NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co\nNEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key`}
+              {`NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_key`}
             </pre>
           </div>
         </div>

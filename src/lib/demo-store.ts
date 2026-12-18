@@ -24,7 +24,9 @@ interface DemoDatabase {
   savedInternships: Record<string, string[]>;
 }
 
-const DATA_DIR = path.join(process.cwd(), ".data");
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.join(process.cwd(), ".data");
 const DB_FILE = path.join(DATA_DIR, "demo-db.json");
 const SESSION_COOKIE = "opportunityai_demo_session";
 
@@ -54,6 +56,7 @@ function createDefaultDemoDatabase(): DemoDatabase {
     locationPref: "Remote / Hybrid",
     bio: "CS undergrad building applied LLM tools, retrieval pipelines, and full-stack TypeScript web apps.",
     skills: ["Python", "TypeScript", "React", "Next.js", "SQL", "Prompt Engineering", "Git"],
+    careerInterests: "GenAI Agents, RAG Evaluation, Full-Stack AI Products",
     updatedAt: now,
   };
 
@@ -238,6 +241,7 @@ export function demoSignUp(
     locationPref: "Remote / Hybrid",
     bio: "",
     skills: ["Python", "Git"],
+    careerInterests: "",
     updatedAt: now,
   };
 
@@ -291,6 +295,13 @@ export function demoSaveResume(userId: string, analysis: ResumeAnalysis): Resume
   return analysis;
 }
 
+export function demoDeleteResume(userId: string, resumeId: string): void {
+  const db = readDb();
+  const existing = db.resumes[userId] || [];
+  db.resumes[userId] = existing.filter((r) => r.id !== resumeId);
+  writeDb(db);
+}
+
 export function demoListRoadmaps(userId: string): CareerRoadmap[] {
   const db = readDb();
   return [...(db.roadmaps[userId] || [])].sort(
@@ -305,6 +316,13 @@ export function demoSaveRoadmap(userId: string, roadmap: CareerRoadmap): CareerR
   db.roadmaps[userId] = [roadmap, ...filtered].slice(0, 10);
   writeDb(db);
   return roadmap;
+}
+
+export function demoDeleteRoadmap(userId: string, roadmapId: string): void {
+  const db = readDb();
+  const existing = db.roadmaps[userId] || [];
+  db.roadmaps[userId] = existing.filter((r) => r.id !== roadmapId);
+  writeDb(db);
 }
 
 export function demoToggleRoadmapTask(

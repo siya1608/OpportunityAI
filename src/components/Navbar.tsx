@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -55,6 +55,28 @@ export function Navbar({ initialUser }: NavbarProps) {
   const [user, setUser] = useState<StudentProfile | null | undefined>(initialUser);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const toolsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (toolsRef.current && !toolsRef.current.contains(e.target as Node)) {
+        setToolsOpen(false);
+      }
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setToolsOpen(false);
+        setMobileOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, []);
 
   useEffect(() => {
     if (initialUser !== undefined) {
@@ -68,15 +90,21 @@ export function Navbar({ initialUser }: NavbarProps) {
   }, [initialUser, pathname]);
 
   async function handleSignOut() {
-    await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "signout" }),
-    });
-    setUser(null);
-    setMobileOpen(false);
-    router.push("/");
-    router.refresh();
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "signout" }),
+      });
+      setUser(null);
+      setMobileOpen(false);
+      router.push("/");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -106,6 +134,7 @@ export function Navbar({ initialUser }: NavbarProps) {
 
           {/* AI Tools Dropdown */}
           <div
+            ref={toolsRef}
             className="relative"
             onMouseEnter={() => setToolsOpen(true)}
             onMouseLeave={() => setToolsOpen(false)}
@@ -187,8 +216,9 @@ export function Navbar({ initialUser }: NavbarProps) {
               </Link>
               <button
                 type="button"
+                disabled={signingOut}
                 onClick={handleSignOut}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#262632] text-[#9898A6] transition-colors hover:border-[#FF2E88] hover:text-white"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#262632] text-[#9898A6] transition-colors hover:border-[#FF2E88] hover:text-white disabled:opacity-50"
                 title="Sign out"
                 aria-label="Sign out"
               >
@@ -277,10 +307,11 @@ export function Navbar({ initialUser }: NavbarProps) {
                     </Link>
                     <button
                       type="button"
+                      disabled={signingOut}
                       onClick={handleSignOut}
-                      className="flex-1 rounded-full border border-[#2A2A36] px-4 py-2 text-center text-xs font-semibold text-[#9898A6]"
+                      className="flex-1 rounded-full border border-[#2A2A36] px-4 py-2 text-center text-xs font-semibold text-[#9898A6] disabled:opacity-50"
                     >
-                      Sign Out
+                      {signingOut ? "Signing Out..." : "Sign Out"}
                     </button>
                   </div>
                 </div>

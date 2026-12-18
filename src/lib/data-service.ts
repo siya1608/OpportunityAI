@@ -3,6 +3,8 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   demoDeleteChatSession,
+  demoDeleteResume,
+  demoDeleteRoadmap,
   demoGetProfile,
   demoGetSavedInternships,
   demoListChats,
@@ -26,63 +28,69 @@ import type {
 
 export async function getAuthenticatedProfile(): Promise<StudentProfile | null> {
   if (isSupabaseConfigured()) {
-    const supabase = await createSupabaseServerClient();
-    if (!supabase) return null;
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return null;
+    try {
+      const supabase = await createSupabaseServerClient();
+      if (!supabase) return null;
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return null;
 
-    const { data: row } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", user.id)
-      .maybeSingle();
+      const { data: row } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .maybeSingle();
 
-    if (!row) {
-      const fresh: StudentProfile = {
-        id: user.id,
-        email: user.email || "",
-        fullName: (user.user_metadata?.full_name as string) || user.email?.split("@")[0] || "Student",
-        college: "",
-        degree: "",
-        graduationYear: "2027",
-        targetRole: "GenAI Engineer",
-        experienceLevel: "Student / Beginner",
-        locationPref: "Remote / Hybrid",
-        bio: "",
-        skills: ["Python", "Git"],
-        updatedAt: new Date().toISOString(),
+      if (!row) {
+        const fresh: StudentProfile = {
+          id: user.id,
+          email: user.email || "",
+          fullName: (user.user_metadata?.full_name as string) || user.email?.split("@")[0] || "Student",
+          college: "",
+          degree: "",
+          graduationYear: "2027",
+          targetRole: "GenAI Engineer",
+          experienceLevel: "Student / Beginner",
+          locationPref: "Remote / Hybrid",
+          bio: "",
+          skills: ["Python", "Git"],
+          careerInterests: "",
+          updatedAt: new Date().toISOString(),
+        };
+        await supabase.from("profiles").upsert({
+          id: fresh.id,
+          email: fresh.email,
+          full_name: fresh.fullName,
+          target_role: fresh.targetRole,
+          experience_level: fresh.experienceLevel,
+          location_pref: fresh.locationPref,
+          graduation_year: fresh.graduationYear,
+          skills: fresh.skills,
+          career_interests: fresh.careerInterests,
+        });
+        return fresh;
+      }
+
+      return {
+        id: row.id,
+        email: row.email || user.email || "",
+        fullName: row.full_name || "",
+        college: row.college || "",
+        degree: row.degree || "",
+        graduationYear: row.graduation_year || "",
+        targetRole: row.target_role || "GenAI Engineer",
+        experienceLevel: row.experience_level || "Student / Beginner",
+        locationPref: row.location_pref || "Remote / Hybrid",
+        bio: row.bio || "",
+        skills: Array.isArray(row.skills) ? row.skills : [],
+        careerInterests: row.career_interests || "",
+        updatedAt: row.updated_at || new Date().toISOString(),
+        createdAt: row.created_at,
       };
-      await supabase.from("profiles").upsert({
-        id: fresh.id,
-        email: fresh.email,
-        full_name: fresh.fullName,
-        target_role: fresh.targetRole,
-        experience_level: fresh.experienceLevel,
-        location_pref: fresh.locationPref,
-        graduation_year: fresh.graduationYear,
-        skills: fresh.skills,
-      });
-      return fresh;
+    } catch {
+      return null;
     }
-
-    return {
-      id: row.id,
-      email: row.email || user.email || "",
-      fullName: row.full_name || "",
-      college: row.college || "",
-      degree: row.degree || "",
-      graduationYear: row.graduation_year || "",
-      targetRole: row.target_role || "GenAI Engineer",
-      experienceLevel: row.experience_level || "Student / Beginner",
-      locationPref: row.location_pref || "Remote / Hybrid",
-      bio: row.bio || "",
-      skills: Array.isArray(row.skills) ? row.skills : [],
-      careerInterests: row.career_interests || "",
-      updatedAt: row.updated_at || new Date().toISOString(),
-      createdAt: row.created_at,
-    };
   }
 
   const demoUserId = await getDemoSessionUserId();
@@ -97,22 +105,27 @@ export async function updateAuthenticatedProfile(
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
     if (!supabase) return null;
+    const payload: Record<string, unknown> = {
+      id: userId,
+      full_name: updates.fullName,
+      college: updates.college,
+      degree: updates.degree,
+      graduation_year: updates.graduationYear,
+      target_role: updates.targetRole,
+      experience_level: updates.experienceLevel,
+      location_pref: updates.locationPref,
+      bio: updates.bio,
+      skills: updates.skills,
+      career_interests: updates.careerInterests,
+      updated_at: new Date().toISOString(),
+    };
+    if (updates.email) {
+      payload.email = updates.email;
+    }
+
     const { data, error } = await supabase
       .from("profiles")
-      .upsert({
-        id: userId,
-        full_name: updates.fullName,
-        college: updates.college,
-        degree: updates.degree,
-        graduation_year: updates.graduationYear,
-        target_role: updates.targetRole,
-        experience_level: updates.experienceLevel,
-        location_pref: updates.locationPref,
-        bio: updates.bio,
-        skills: updates.skills,
-        career_interests: updates.careerInterests,
-        updated_at: new Date().toISOString(),
-      })
+      .upsert(payload)
       .select()
       .single();
 
@@ -234,6 +247,30 @@ export async function saveResumeAnalysis(
     createdAt: new Date().toISOString(),
   };
   return demoSaveResume(userId, saved);
+}
+
+export async function deleteResumeAnalysis(userId: string, resumeId: string): Promise<void> {
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    if (!supabase) return;
+    const { data: row } = await supabase
+      .from("resume_analyses")
+      .select("file_path")
+      .eq("id", resumeId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (row?.file_path) {
+      await supabase.storage.from("resumes").remove([row.file_path]);
+    }
+    await supabase
+      .from("resume_analyses")
+      .delete()
+      .eq("id", resumeId)
+      .eq("user_id", userId);
+    return;
+  }
+  demoDeleteResume(userId, resumeId);
 }
 
 export async function listCareerRoadmaps(userId: string): Promise<CareerRoadmap[]> {
@@ -364,6 +401,16 @@ export async function toggleRoadmapTask(
   }
 
   return demoToggleRoadmapTask(userId, roadmapId, taskId);
+}
+
+export async function deleteCareerRoadmap(userId: string, roadmapId: string): Promise<void> {
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    if (!supabase) return;
+    await supabase.from("roadmaps").delete().eq("id", roadmapId).eq("user_id", userId);
+    return;
+  }
+  demoDeleteRoadmap(userId, roadmapId);
 }
 
 export async function listChatSessions(userId: string): Promise<ChatSession[]> {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  deleteResumeAnalysis,
   getAuthenticatedProfile,
   listResumeAnalyses,
   saveResumeAnalysis,
@@ -59,5 +60,19 @@ export async function POST(request: Request) {
     const message = err instanceof Error ? err.message : "Resume analysis failed";
     return NextResponse.json({ error: message }, { status: 500 });
   }
+}
+
+export async function DELETE(request: Request) {
+  const profile = await getAuthenticatedProfile();
+  if (!profile) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  if (!id) {
+    return NextResponse.json({ error: "Missing analysis id" }, { status: 400 });
+  }
+  await deleteResumeAnalysis(profile.id, id);
+  return NextResponse.json({ ok: true });
 }
 

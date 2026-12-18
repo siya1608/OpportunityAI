@@ -11,13 +11,25 @@ import {
   listResumeAnalyses,
 } from "@/lib/data-service";
 
+import { TARGET_ROLES } from "@/lib/career-roles";
+
 export const dynamic = "force-dynamic";
 
-export default async function RoadmapPage() {
+export default async function RoadmapPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ role?: string }>;
+}) {
+  const { role } = await searchParams;
   const profile = await getAuthenticatedProfile();
   if (!profile) {
     redirect("/auth");
   }
+
+  const matchedQueryRole = role
+    ? TARGET_ROLES.find((r) => r.role.toLowerCase() === role.toLowerCase())?.role
+    : undefined;
+  const defaultRole = matchedQueryRole || profile.targetRole;
 
   const [roadmaps, resumes] = await Promise.all([
     listCareerRoadmaps(profile.id),
@@ -53,7 +65,7 @@ export default async function RoadmapPage() {
 
         <RoadmapClient
           initialRoadmaps={roadmaps}
-          defaultRole={profile.targetRole}
+          defaultRole={defaultRole}
           userSkills={mergedSkills}
         />
       </main>
